@@ -7,6 +7,4 @@ export default definePrismaConfig({
     contract: './src/prisma/contract.prisma',
     db: { connection: process.env['DATABASE_URL']! },
   }),
-  migrations: { seed: 'tsx src/prisma/seed.ts' }, // não confirmado no Prisma 8
 });
-

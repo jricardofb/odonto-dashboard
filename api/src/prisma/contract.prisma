@@ -1,0 +1,149 @@
+// use prisma-8
+
+enum Role { ADMIN DENTISTA RECEPCAO PACIENTE }
+enum ApptStatus { AGENDADO CONFIRMADO CONCLUIDO CANCELADO FALTOU }
+enum PayStatus { PENDENTE PAGO VENCIDO CANCELADO }
+
+model Clinic {
+  id              String   @id @onCreate(uuid())
+  nome            String
+  cnpj            String?
+  telefone        String?
+  waPhoneId       String?
+  asaasApiKey     String?
+  users           User[]
+  procedimentos   Procedimento[]
+  agendamentos    Agendamento[]
+  pagamentos      Pagamento[]
+  despesas        Despesa[]
+  createdAt       DateTime @default(now())
+}
+
+model User {
+  id                String    @id @onCreate(uuid())
+  clinicId          String
+  clinic            Clinic    @relation(fields: [clinicId], references: [id])
+  role              Role      @default(PACIENTE)
+  nome              String
+  email             String    @unique
+  senhaHash         String
+  cpf               String?
+  telefone          String?
+  cro               String?
+  dataNascimento    DateTime?
+  asaasCustomerId   String?
+  aceiteLgpd        DateTime?
+  ativo             Boolean   @default(true)
+  consultasPaciente Agendamento[] @relation("Paciente")
+  consultasDentista Agendamento[] @relation("Dentista")
+  prontuarios       Prontuario[]  @relation("PacienteProntuario")
+  odontograma       Dente[]
+  pagamentos        Pagamento[]
+  createdAt         DateTime  @default(now())
+  @@index([clinicId, role])
+}
+
+model Procedimento {
+  id           String  @id @onCreate(uuid())
+  clinicId     String
+  clinic       Clinic  @relation(fields: [clinicId], references: [id])
+  nome         String
+  valor        NumericString(10, 2)
+  duracaoMin   Int     @default(30)
+  agendamentos Agendamento[]
+}
+
+model Agendamento {
+  id              String        @id @onCreate(uuid())
+  clinicId        String
+  clinic          Clinic        @relation(fields: [clinicId], references: [id])
+  pacienteId      String
+  paciente        User          @relation("Paciente", fields: [pacienteId], references: [id])
+  dentistaId      String
+  dentista        User          @relation("Dentista", fields: [dentistaId], references: [id])
+  procedimentoId  String?
+  procedimento    Procedimento? @relation(fields: [procedimentoId], references: [id])
+  inicio          DateTime
+  fim             DateTime
+  status          ApptStatus    @default(AGENDADO)
+  lembreteEnviado Boolean       @default(false)
+  observacoes     String?
+  prontuario      Prontuario?
+  pagamentos      Pagamento[]
+  @@index([clinicId, inicio])
+  @@index([dentistaId, inicio])
+}
+
+model Prontuario {
+  id            String       @id @onCreate(uuid())
+  clinicId      String
+  pacienteId    String
+  paciente      User         @relation("PacienteProntuario", fields: [pacienteId], references: [id])
+  dentistaId    String
+  agendamentoId String?      @unique
+  agendamento   Agendamento? @relation(fields: [agendamentoId], references: [id])
+  anamnese      Json?
+  evolucao      String?
+  createdAt     DateTime     @default(now())
+}
+
+model Dente {
+  id          String   @id @onCreate(uuid())
+  clinicId    String
+  pacienteId  String
+  paciente    User     @relation(fields: [pacienteId], references: [id])
+  numero      Int      // FDI 11–85
+  face        String?
+  condicao    String?
+  tratamento  String?
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now())
+  @@unique([pacienteId, numero, face])
+}
+
+model Pagamento {
+  id            String       @id @onCreate(uuid())
+  clinicId      String
+  clinic        Clinic       @relation(fields: [clinicId], references: [id])
+  pacienteId    String
+  paciente      User         @relation(fields: [pacienteId], references: [id])
+  agendamentoId String?
+  agendamento   Agendamento? @relation(fields: [agendamentoId], references: [id])
+  valor         NumericString(10, 2)
+  metodo        String?      // PIX, BOLETO, CARTAO, DINHEIRO
+  status        PayStatus    @default(PENDENTE)
+  vencimento    DateTime?
+  asaasId       String?      @unique
+  linkPagamento String?
+  pagoEm        DateTime?
+  @@index([clinicId, status])
+}
+
+model Despesa {
+  id        String   @id @onCreate(uuid())
+  clinicId  String
+  clinic    Clinic   @relation(fields: [clinicId], references: [id])
+  descricao String
+  categoria String?
+  valor     NumericString(10, 2)
+  data      DateTime
+}
+
+model MensagemWhatsapp {
+  id         String   @id @onCreate(uuid())
+  clinicId   String
+  pacienteId String?
+  direcao    String   // IN | OUT
+  conteudo   String
+  status     String?
+  createdAt  DateTime @default(now())
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  clinicId   String?
+  userId     String?
+  acao       String
+  entidade   String
+  registroId String?
+  createdAt  DateTime @default(now())
+}
